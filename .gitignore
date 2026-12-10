@@ -1,0 +1,23 @@
+# Python & Jupyter cache
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Virtual environments
+.env
+.venv
+venv/
+
+# Raw dataset and derived manifests (~1.2 GB of images — never commit)
+data/
+
+# Trained checkpoints (~95 MB)
+models/
+
+# Scratch outputs
+outputs/
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
