@@ -1,0 +1,44 @@
+# Two services, one codebase: the UI is a thin client and holds no weights.
+#
+#   docker compose up --build
+#   open http://localhost:8501   (UI)  and  http://localhost:8000/docs  (API)
+#
+# The checkpoint is mounted read-only; download it first with
+#   python scripts/download_weights.py
+
+services:
+  api:
+    build:
+      context: .
+      target: runtime
+    image: medical-xray-cv:latest
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models:/app/models:ro
+    environment:
+      XRAY_MODEL_PATH: /app/models/resnet50_xray.pth
+      XRAY_DEVICE: cpu
+      XRAY_LOG_JSON: "true"
+      XRAY_LOG_LEVEL: INFO
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+
+  ui:
+    build:
+      context: .
+      target: ui
+    image: medical-xray-cv-ui:latest
+    ports:
+      - "8501:8501"
+    environment:
+      XRAY_API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped

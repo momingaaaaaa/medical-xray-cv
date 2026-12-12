@@ -22,6 +22,7 @@ Usage
 -----
     python scripts/prepare_data.py
 """
+
 from __future__ import annotations
 
 import glob
@@ -92,7 +93,7 @@ def main() -> None:
     for fi, f in enumerate(files):
         labels = pq.read_table(f, columns=["label"]).column("label").to_pylist()
         o = origin_of(f)
-        records += [(fi, ri, int(l), o) for ri, l in enumerate(labels)]
+        records += [(fi, ri, int(value), o) for ri, value in enumerate(labels)]
 
     test_recs = [r for r in records if r[3] == "test"]
     pool = [r for r in records if r[3] != "test"]
@@ -117,7 +118,11 @@ def main() -> None:
         o = origin_of(f)
         ri = 0
         for batch in pf.iter_batches(batch_size=64, columns=["image", "label"]):
-            for img, lab in zip(batch.column("image").to_pylist(), batch.column("label").to_pylist()):
+            for img, lab in zip(
+                batch.column("image").to_pylist(),
+                batch.column("label").to_pylist(),
+                strict=True,
+            ):
                 sp, nm = assign[(fi, ri)], NAMES[int(lab)]
                 n = counters[(sp, nm)]
                 counters[(sp, nm)] += 1
@@ -125,8 +130,16 @@ def main() -> None:
                 raw = img["bytes"]
                 (OUT / rel).write_bytes(raw)
                 w, h = Image.open(io.BytesIO(raw)).size
-                rows.append({"relpath": rel.as_posix(), "split": sp, "label": nm,
-                             "label_id": int(lab), "width": w, "height": h})
+                rows.append(
+                    {
+                        "relpath": rel.as_posix(),
+                        "split": sp,
+                        "label": nm,
+                        "label_id": int(lab),
+                        "width": w,
+                        "height": h,
+                    }
+                )
                 ri += 1
         print(f"  materialised {os.path.basename(f)}")
 

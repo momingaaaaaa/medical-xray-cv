@@ -1,0 +1,13 @@
+# Normalise line endings in the repository so Windows and Linux agree.
+* text=auto eol=lf
+
+# Binary artefacts must never be converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pth binary
+*.onnx binary
+*.parquet binary
+
+# Notebooks are reviewed as JSON; keep them diffable but do not rewrap.
+*.ipynb text eol=lf
