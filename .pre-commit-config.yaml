@@ -1,0 +1,35 @@
+# Install once per clone: pre-commit install
+# Run on every file:      pre-commit run --all-files
+#
+# Ruff runs from an isolated environment pinned to the same version CI uses,
+# so `pre-commit run` and `make check` can never disagree about formatting.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=2048"]
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: ruff check --fix
+        language: python
+        additional_dependencies: ["ruff==0.17.7"]
+        types_or: [python, pyi]
+        require_serial: true
+      - id: ruff-format
+        name: ruff format
+        entry: ruff format
+        language: python
+        additional_dependencies: ["ruff==0.17.7"]
+        types_or: [python, pyi]
+        require_serial: true

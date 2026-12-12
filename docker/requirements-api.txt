@@ -1,0 +1,17 @@
+# Runtime dependencies for the SERVING image only.
+#
+# Why not `pip install .`? Because pyproject pulls torch from PyPI, and the
+# default Linux wheel bundles ~2 GB of CUDA libraries. The Dockerfile installs
+# torch/torchvision from the CPU index first, then this list, then the package
+# itself with --no-deps. Training-only deps (pandas, pyarrow, scikit-learn) are
+# deliberately absent: the inference container never touches them.
+
+timm>=1.0
+grad-cam>=1.5
+numpy>=1.26
+pillow>=10.4
+fastapi>=0.115
+uvicorn[standard]>=0.32
+pydantic>=2.9
+pydantic-settings>=2.5
+python-multipart>=0.0.12

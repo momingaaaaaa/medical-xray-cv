@@ -2,20 +2,31 @@
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Virtual environments
 .env
+.env.*
+!.env.example
 .venv
 venv/
 
 # Raw dataset and derived manifests (~1.2 GB of images — never commit)
 data/
 
-# Trained checkpoints (~95 MB)
+# Trained checkpoints (~94 MB — release assets, see scripts/download_weights.py)
 models/
+*.onnx
 
 # Scratch outputs
 outputs/
+
+# Coverage
+.coverage
+coverage.xml
+htmlcov/
 
 # OS & IDE files
 .DS_Store
