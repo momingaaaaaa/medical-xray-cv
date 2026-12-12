@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -33,20 +34,66 @@ def sha256_of(path: Path, chunk_size: int = 1 << 20) -> str:
     return digest.hexdigest()
 
 
-def download(url: str, dest: Path) -> None:
+def _open(url: str, headers: dict[str, str], proxy: str | None, timeout: float):
+    request = urllib.request.Request(url, headers=headers)
+    handlers = [urllib.request.ProxyHandler({"http": proxy, "https": proxy})] if proxy else []
+    return urllib.request.build_opener(*handlers).open(request, timeout=timeout)
+
+
+def download(
+    url: str,
+    dest: Path,
+    proxy: str | None = None,
+    chunk_size: int = 8 << 20,
+    retries: int = 6,
+) -> None:
+    """Fetch ``url`` in ranged chunks, resuming from a partial file.
+
+    A single 94 MB request is fragile: proxies and middleboxes drop long-lived
+    connections mid-stream (``SSL: UNEXPECTED_EOF_WHILE_READING``), and then the
+    whole transfer is lost. Ranged chunks make the download resumable and let a
+    retry cost seconds instead of minutes.
+    """
     dest.parent.mkdir(parents=True, exist_ok=True)
     partial = dest.with_suffix(dest.suffix + ".part")
-    request = urllib.request.Request(url, headers={"User-Agent": "medical-xray-cv"})
-    with urllib.request.urlopen(request, timeout=120) as response, partial.open("wb") as handle:
-        total = int(response.headers.get("content-length") or 0)
-        seen = 0
-        while chunk := response.read(1 << 20):
-            handle.write(chunk)
-            seen += len(chunk)
-            if total:
-                pct = 100.0 * seen / total
-                sys.stdout.write(f"\r  {seen / 1e6:6.1f} / {total / 1e6:.1f} MB ({pct:5.1f}%)")
+    have = partial.stat().st_size if partial.exists() else 0
+    total: int | None = None
+    attempts = 0
+
+    with partial.open("ab") as handle:
+        while total is None or have < total:
+            end = have + chunk_size - 1
+            headers = {"User-Agent": "medical-xray-cv", "Range": f"bytes={have}-{end}"}
+            try:
+                with _open(url, headers, proxy, timeout=120) as response:
+                    status = response.status
+                    content_range = response.headers.get("Content-Range", "")
+                    payload = response.read()
+                if status == 200:
+                    # Range unsupported: this is the whole file, restart from scratch.
+                    handle.truncate(0)
+                    handle.seek(0)
+                    payload = payload
+                    total = len(payload)
+                elif "/" in content_range:
+                    total = int(content_range.rsplit("/", 1)[1])
+                if not payload:
+                    raise OSError("server returned an empty body")
+                handle.write(payload)
+                handle.flush()
+                have = handle.tell()
+                attempts = 0
+                if total:
+                    pct = 100.0 * have / total
+                    sys.stdout.write(f"\r  {have / 1e6:6.1f} / {total / 1e6:.1f} MB ({pct:5.1f}%)")
+                    sys.stdout.flush()
+            except Exception:  # noqa: BLE001 - retry below, re-raise when exhausted
+                attempts += 1
+                if attempts > retries:
+                    raise
+                sys.stdout.write(f"\n  interrupted at {have / 1e6:.1f} MB, retry {attempts}\n")
                 sys.stdout.flush()
+                time.sleep(min(2**attempts, 15))
     sys.stdout.write("\n")
     partial.replace(dest)
 
@@ -57,6 +104,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dest", type=Path, default=DEFAULT_DEST)
     parser.add_argument("--sha256", default=SHA256)
     parser.add_argument("--force", action="store_true", help="Re-download even if present.")
+    parser.add_argument(
+        "--proxy",
+        default=None,
+        help="HTTP(S) proxy URL, e.g. http://127.0.0.1:7888. HTTPS_PROXY also works.",
+    )
     args = parser.parse_args(argv)
 
     if args.dest.exists() and not args.force:
@@ -68,11 +120,13 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"downloading {args.url}")
     try:
-        download(args.url, args.dest)
+        download(args.url, args.dest, proxy=args.proxy)
     except Exception as exc:  # noqa: BLE001 - a clear message beats a traceback
         print(f"\ndownload failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         print(
-            "If you are behind a proxy, export HTTPS_PROXY=http://127.0.0.1:<port> and retry.",
+            "On networks where github.com release downloads get reset, route through a proxy:\n"
+            "  python scripts/download_weights.py --proxy http://127.0.0.1:7888\n"
+            "or export HTTPS_PROXY=http://127.0.0.1:7888 and retry.",
             file=sys.stderr,
         )
         return 1

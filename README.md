@@ -245,6 +245,12 @@ uvicorn api.main:app --port 8000      # terminal 1
 streamlit run streamlit_app.py        # terminal 2  -> http://localhost:8501
 ```
 
+If GitHub release downloads are reset on your network, add `--proxy` (or export `HTTPS_PROXY`):
+
+```bash
+python scripts/download_weights.py --proxy http://127.0.0.1:8080
+```
+
 ### Option B — Docker
 
 ```bash

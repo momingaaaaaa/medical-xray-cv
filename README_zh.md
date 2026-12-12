@@ -222,6 +222,12 @@ uvicorn api.main:app --port 8000      # 终端 1
 streamlit run streamlit_app.py        # 终端 2  -> http://localhost:8501
 ```
 
+如果所在网络会重置 GitHub 的 release 下载，加 `--proxy`（或设置 `HTTPS_PROXY` 环境变量）：
+
+```bash
+python scripts/download_weights.py --proxy http://127.0.0.1:8080
+```
+
 ### 方式 B —— Docker
 
 ```bash
